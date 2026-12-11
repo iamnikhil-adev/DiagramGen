@@ -176,7 +176,8 @@ export function layoutProblems(svg: string): string[] {
       if (size < 30) problems.push(`${title(b.name)} is too small to see (${Math.round(size)} units): make it at least 40 units across`);
       if (b.x0 < -10 || b.y0 < -10 || b.x1 > vw + 10 || b.y1 > vh + 10) problems.push(`${title(b.name)} is outside the canvas`);
     }
-    for (let i = 0; i < parts.length; i++) {
+    // Anatomical structures can overlap in a cutaway while remaining correctly connected.
+    for (let i = 0; i < parts.length && root.getAttribute("data-anatomy") !== "true"; i++) {
       for (let j = i + 1; j < parts.length; j++) {
         const { w, h } = overlap(parts[i], parts[j]);
         if (w <= 0 || h <= 0) continue;
@@ -370,11 +371,12 @@ export async function requestDiagram(body: {
   schema?: string;
   previousCode?: string;
   error?: string;
-}): Promise<{ code: string; demo?: boolean }> {
+}, signal?: AbortSignal): Promise<{ code: string; demo?: boolean }> {
   const res = await fetch("/api/generate", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? "Something went wrong. Try again.");
