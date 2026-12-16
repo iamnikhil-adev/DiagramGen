@@ -8,6 +8,7 @@ import { motion } from "motion/react";
 import Lenis from "lenis";
 import { Moon, PenLine, Sun, TriangleAlert, Upload } from "lucide-react";
 import Loader from "./Loader";
+import { INTRO_DONE } from "./Splash";
 import DiagramView from "./DiagramView";
 import ScienceExplorer from "./ScienceExplorer";
 import { DiagramTypes, Footer, Gallery, HowItWorks } from "./Sections";
@@ -31,7 +32,7 @@ type Result = { code: string; svg: string; demo: boolean; repairs: number; secon
 
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-function Words({ text, delay = 0, reduced }: { text: string; delay?: number; reduced: boolean }) {
+function Words({ text, delay = 0, reduced, hold }: { text: string; delay?: number; reduced: boolean; hold: boolean }) {
   return (
     <span className="block">
       {text.split(" ").map((w, i) => (
@@ -39,7 +40,7 @@ function Words({ text, delay = 0, reduced }: { text: string; delay?: number; red
           <motion.span
             className="inline-block"
             initial={reduced ? false : { y: "110%" }}
-            animate={{ y: 0 }}
+            animate={{ y: hold ? "110%" : 0 }}
             transition={{ duration: 0.8, delay: delay + i * 0.08, ease: [0.2, 0.8, 0.2, 1] }}
           >
             {w}
@@ -70,6 +71,16 @@ export default function App() {
   const reqId = useRef(0); // each request gets a number; an answer that is no longer the latest is dropped
   const heroRef = useRef<HTMLElement>(null);
   const [heroOn, setHeroOn] = useState(true);
+  // While the first-load intro plays over the page, hold the headline back so it animates in as the intro lifts.
+  // Reading <html> here is safe for hydration: it only changes the animation target, not the server markup.
+  const [introOn, setIntroOn] = useState(() => typeof document !== "undefined" && document.documentElement.classList.contains("intro"));
+
+  useEffect(() => {
+    if (!introOn) return;
+    const done = () => setIntroOn(false);
+    addEventListener(INTRO_DONE, done);
+    return () => removeEventListener(INTRO_DONE, done);
+  }, [introOn]);
 
   useEffect(() => {
     const rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -253,8 +264,8 @@ export default function App() {
 
         <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-center px-6 pb-16 pt-28">
           <h1 className="max-w-3xl font-display text-[clamp(3rem,8.5vw,7.5rem)] font-extrabold leading-[0.92] tracking-[-0.04em]">
-            <Words text="Describe it." reduced={reduced} />
-            <Words text="Get the diagram." delay={0.25} reduced={reduced} />
+            <Words text="Describe it." reduced={reduced} hold={introOn} />
+            <Words text="Get the diagram." delay={0.25} reduced={reduced} hold={introOn} />
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink/75">
             Plain English or CSV files in. A flowchart, a data model or a labeled drawing of a cell out, ready to edit and export.
