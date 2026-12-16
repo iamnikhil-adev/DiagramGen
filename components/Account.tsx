@@ -7,18 +7,20 @@ const small = "rounded-lg border border-ink/30 bg-paper px-3 py-2 text-sm font-m
 const field = "mt-1 w-full rounded-lg border border-ink/30 bg-paper px-3 py-2.5 text-sm text-ink focus:border-blue";
 const primary = "flex w-full items-center justify-center gap-2 rounded-xl border border-ink bg-ink px-4 py-3 text-sm font-bold text-vellum hover:bg-blue disabled:opacity-60";
 
-function AccountControls({ page = false, googleEnabled, emailEnabled }: { page?: boolean; googleEnabled: boolean; emailEnabled: boolean }) {
+export type AccountMode = "login" | "signup" | "reset";
+
+function AccountControls({ page = false, googleEnabled, emailEnabled, onModeChange }: { page?: boolean; googleEnabled: boolean; emailEnabled: boolean; onModeChange?: (mode: AccountMode) => void }) {
   const { data: session, status } = useSession();
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [mode, setMode] = useState<"login" | "signup" | "reset">("login");
+  const [mode, setMode] = useState<AccountMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   if (status === "loading") return <span className="text-sm text-pencil">Checking sign-in…</span>;
   if (session?.user) return <div className="flex flex-wrap items-center gap-2"><span className="max-w-[12rem] truncate text-sm">{session.user.name || session.user.email || "Signed in"}</span><button className={small} disabled={working} onClick={async () => { setWorking(true); try { await signOut({ callbackUrl: "/" }); } catch { setError("Sign out failed. Please try again."); setWorking(false); } }}>Sign out</button>{error && <span role="alert" className="text-sm text-redline">{error}</span>}</div>;
   if (!page) return <a href="/login" className={small}>Sign in</a>;
-  const switchMode = (next: typeof mode) => { setMode(next); setError(""); setMessage(""); setPassword(""); };
+  const switchMode = (next: AccountMode) => { setMode(next); onModeChange?.(next); setError(""); setMessage(""); setPassword(""); };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setWorking(true); setError(""); setMessage("");
     try {
@@ -49,7 +51,7 @@ function AccountControls({ page = false, googleEnabled, emailEnabled }: { page?:
   </div>;
 }
 
-export default function Account({ configured, googleEnabled = false, emailEnabled = false, page = false }: { configured: boolean; googleEnabled?: boolean; emailEnabled?: boolean; page?: boolean }) {
+export default function Account({ configured, googleEnabled = false, emailEnabled = false, page = false, onModeChange }: { configured: boolean; googleEnabled?: boolean; emailEnabled?: boolean; page?: boolean; onModeChange?: (mode: AccountMode) => void }) {
   if (!configured) return page ? <p className="text-sm text-pencil">Sign-in is not available yet. You can still use DiagramGen as a guest.</p> : <a href="/login" className={small}>Sign in</a>;
-  return <SessionProvider><AccountControls page={page} googleEnabled={googleEnabled} emailEnabled={emailEnabled} /></SessionProvider>;
+  return <SessionProvider><AccountControls page={page} googleEnabled={googleEnabled} emailEnabled={emailEnabled} onModeChange={onModeChange} /></SessionProvider>;
 }
