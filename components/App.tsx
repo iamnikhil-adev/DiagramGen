@@ -10,7 +10,7 @@ import Lenis from "lenis";
 import { Moon, PenLine, Sun, TriangleAlert, Upload } from "lucide-react";
 import Loader from "./Loader";
 import AccountNav from "./AccountNav";
-import { INTRO_DONE } from "./Splash";
+import { INTRO_DONE, INTRO_SETTLED } from "./Splash";
 import DiagramView from "./DiagramView";
 import ScienceExplorer from "./ScienceExplorer";
 import { DiagramTypes, Footer, Gallery, HowItWorks } from "./Sections";
@@ -41,8 +41,9 @@ function Words({ text, delay = 0, reduced, hold }: { text: string; delay?: numbe
         <span key={i} className="mr-[0.22em] inline-block overflow-hidden pb-[0.14em] align-bottom">
           <motion.span
             className="inline-block"
-            initial={reduced ? false : { y: "110%" }}
-            animate={{ y: hold ? "110%" : 0 }}
+            // the whole transform, not `y`: the browser then runs it off the main thread, so starting the 3D hero can't stall it
+            initial={reduced ? false : { transform: "translateY(110%)" }}
+            animate={{ transform: hold ? "translateY(110%)" : "translateY(0%)" }}
             transition={{ duration: 0.8, delay: delay + i * 0.08, ease: [0.2, 0.8, 0.2, 1] }}
           >
             {w}
@@ -84,15 +85,15 @@ export default function App() {
     return () => removeEventListener(INTRO_DONE, done);
   }, [introOn]);
 
-  // The 3D hero is by far the heaviest thing to start, and starting it freezes other animation for a moment. So after
-  // the intro it also waits for the headline to finish rising. Without an intro it starts straight away.
+  // The 3D hero is by far the heaviest thing to start, and starting it freezes other animation for a moment. So it
+  // starts under the intro once the logo is drawn, ready for when the sheet lifts. Without an intro it starts at once.
   const [sceneOn, setSceneOn] = useState(false);
-  const hadIntro = useRef(introOn);
   useEffect(() => {
-    if (introOn) return;
-    const t = setTimeout(() => setSceneOn(true), hadIntro.current ? 1300 : 0);
-    return () => clearTimeout(t);
-  }, [introOn]);
+    if (!document.documentElement.classList.contains("intro")) return setSceneOn(true);
+    const start = () => setSceneOn(true);
+    addEventListener(INTRO_SETTLED, start);
+    return () => removeEventListener(INTRO_SETTLED, start);
+  }, []);
 
   useEffect(() => {
     const rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
