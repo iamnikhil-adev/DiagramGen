@@ -1,36 +1,55 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 // First-load intro: the logo is plotted onto the drafting sheet, then the sheet lifts away to reveal the page.
 // layout.tsx's head script decides before first paint whether it plays (once per browser tab, never with reduced
 // motion) by putting `intro` on <html>. Without that class the CSS keeps this hidden, so return visits never flash it.
 // The animation itself is pure CSS so it starts with the HTML, before any JavaScript has loaded.
 
-const PLAY_MS = 2600; // matches the .dg-splash exit animation in globals.css
+// Times within the .dg-splash exit animation in globals.css, counted from when the CSS started (not from when this
+// script loaded, which would leave the page waiting under a sheet that had already lifted).
+const SETTLED_MS = 1750; // the logo is drawn; only fades and slides remain, which heavy work doesn't freeze
+const LIFT_MS = 2050;
+const END_MS = 2600;
 const LEAVE_MS = 350;
 
-export const INTRO_DONE = "dg-intro-done";
+export const INTRO_SETTLED = "dg-intro-settled"; // time to start loading what's behind the sheet
+export const INTRO_DONE = "dg-intro-done"; // the sheet is lifting: start the page's entrance
 
 export default function Splash() {
   const [state, setState] = useState<"playing" | "leaving" | "gone">("playing");
 
+  const sheet = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const root = document.documentElement;
-    const finish = () => {
-      root.classList.remove("intro");
+    const reveal = () => {
+      root.classList.add("intro-lifting");
       dispatchEvent(new Event(INTRO_DONE));
+    };
+    const finish = () => {
+      root.classList.remove("intro", "intro-lifting");
       setState("gone");
     };
     if (!root.classList.contains("intro")) { setState("gone"); return; }
 
-    let leave: ReturnType<typeof setTimeout> | undefined;
-    const done = setTimeout(finish, PLAY_MS);
+    const elapsed = Number(sheet.current?.getAnimations()[0]?.currentTime ?? 0);
+    const at = (ms: number, run: () => void) => setTimeout(run, Math.max(0, ms - elapsed));
+    const timers = [
+      at(SETTLED_MS, () => dispatchEvent(new Event(INTRO_SETTLED))),
+      at(LIFT_MS, reveal),
+      at(END_MS, finish),
+    ];
+    let leaving = false;
     const skip = () => {
-      clearTimeout(done);
-      if (leave) return;
+      if (leaving) return;
+      leaving = true;
+      timers.forEach(clearTimeout);
       setState("leaving");
-      leave = setTimeout(finish, LEAVE_MS);
+      dispatchEvent(new Event(INTRO_SETTLED));
+      reveal();
+      timers.push(setTimeout(finish, LEAVE_MS));
     };
     const onKey = (e: KeyboardEvent) => { if (!e.metaKey && !e.ctrlKey && !e.altKey) skip(); };
     const opts = { passive: true } as const;
@@ -39,8 +58,7 @@ export default function Splash() {
     addEventListener("wheel", skip, opts);
     addEventListener("touchmove", skip, opts);
     return () => {
-      clearTimeout(done);
-      clearTimeout(leave);
+      timers.forEach(clearTimeout);
       removeEventListener("keydown", onKey);
       removeEventListener("pointerdown", skip);
       removeEventListener("wheel", skip);
@@ -52,6 +70,7 @@ export default function Splash() {
 
   return (
     <div
+      ref={sheet}
       className={`dg-splash grid-paper fixed inset-0 z-[100] flex flex-col items-center justify-center bg-vellum text-ink ${state === "leaving" ? "is-leaving" : ""}`}
       aria-hidden
     >

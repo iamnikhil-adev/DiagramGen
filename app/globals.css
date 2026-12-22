@@ -178,7 +178,11 @@ html.intro {
   overflow: hidden;
 }
 html.intro .scene-in {
-  animation-play-state: paused; /* the hero scene fades in once the sheet has lifted */
+  animation-delay: 0s;
+  animation-duration: 0.8s;
+}
+html.intro:not(.intro-lifting) .scene-in {
+  animation-play-state: paused; /* the hero scene fades in as the sheet lifts */
 }
 .dg-splash {
   animation: dg-splash-out 0.55s 2.05s cubic-bezier(0.7, 0, 0.2, 1) forwards;
@@ -215,9 +219,10 @@ html.intro .scene-in {
   from { transform: translateY(110%); }
   to { transform: translateY(0); }
 }
+/* a transform, not a clip, so the sheet keeps moving smoothly while the page behind it is busy starting up */
 @keyframes dg-splash-out {
   to {
-    clip-path: inset(0 0 100% 0);
+    transform: translateY(-100%);
     visibility: hidden;
   }
 }
