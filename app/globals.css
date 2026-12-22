@@ -125,10 +125,108 @@ body {
   to { stroke-dashoffset: 0; }
 }
 
+/* Theme switch (components/App.tsx): the new colours spread over the old ones in a circle. */
+html.theme-switch::view-transition-old(root),
+html.theme-switch::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-switch::view-transition-new(root) {
+  animation: theme-reveal 0.6s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--reveal-x) var(--reveal-y)); }
+  to { clip-path: circle(var(--reveal-r) at var(--reveal-x) var(--reveal-y)); }
+}
+
+/* Page changes: links inside the app animate through React's <ViewTransition> (the "page" class),
+   and full page loads, such as the one after signing in, through the browser's own cross-fade. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(.page) {
+  animation: page-out 0.18s ease-in both;
+}
+::view-transition-new(.page) {
+  animation: page-in 0.36s 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes page-out {
+  to { opacity: 0; transform: translateY(-10px); }
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
     animation-delay: 0ms !important;
     transition-duration: 0.001ms !important;
+  }
+}
+
+/* first-load intro (components/Splash.tsx). layout.tsx adds .intro to <html> before first paint when it should play. */
+html:not(.intro) .dg-splash {
+  display: none;
+}
+/* keep the scrollbar's space even while the intro locks scrolling, so the page doesn't jump sideways when it returns */
+html {
+  scrollbar-gutter: stable;
+}
+html.intro {
+  overflow: hidden;
+}
+html.intro .scene-in {
+  animation-delay: 0s;
+  animation-duration: 0.8s;
+}
+html.intro:not(.intro-lifting) .scene-in {
+  animation-play-state: paused; /* the hero scene fades in as the sheet lifts */
+}
+.dg-splash {
+  animation: dg-splash-out 0.55s 2.05s cubic-bezier(0.7, 0, 0.2, 1) forwards;
+}
+.dg-splash.is-leaving {
+  animation: dg-splash-out 0.35s cubic-bezier(0.7, 0, 0.2, 1) forwards;
+}
+.dg-splash-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  fill-opacity: 0;
+  /* --d is set per shape in Splash.tsx: each outline is drawn, then its fill floods in */
+  animation:
+    dg-draw 0.5s var(--d, 0s) ease forwards,
+    dg-splash-fill 0.35s calc(var(--d, 0s) + 0.4s) ease forwards;
+}
+.dg-splash-guide,
+.dg-splash-mark {
+  animation: dg-fade 0.6s ease both;
+}
+.dg-splash-dim {
+  animation: dg-fade 0.4s 1.3s ease both;
+}
+.dg-splash-word {
+  animation: dg-splash-rise 0.7s 1.05s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.dg-splash-tag {
+  animation: dg-fade 0.5s 1.4s ease both;
+}
+@keyframes dg-splash-fill {
+  to { fill-opacity: 1; }
+}
+@keyframes dg-splash-rise {
+  from { transform: translateY(110%); }
+  to { transform: translateY(0); }
+}
+/* a transform, not a clip, so the sheet keeps moving smoothly while the page behind it is busy starting up */
+@keyframes dg-splash-out {
+  to {
+    transform: translateY(-100%);
+    visibility: hidden;
   }
 }
