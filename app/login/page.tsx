@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ViewTransition } from "react";
 import AuthCard from "./AuthCard";
 
 export const metadata: Metadata = {
@@ -8,8 +9,10 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="grid-paper grid min-h-[100svh] place-items-center bg-vellum px-5 py-8 text-ink">
-      <AuthCard />
-    </main>
+    <ViewTransition default="none" enter="page" exit="page">
+      <main className="grid-paper grid min-h-[100svh] place-items-center bg-vellum px-5 py-8 text-ink">
+        <AuthCard />
+      </main>
+    </ViewTransition>
   );
 }
