@@ -1,3 +1,6 @@
+import heartIllustration from "./heart-illustration.json";
+import { ringPath } from "./science-geometry";
+
 export type GalleryItem = { id: string; title: string; note: string; code: string };
 
 /** Pre-made diagrams: open instantly, no model call, so the site still shows its best work when a free quota runs out. */
@@ -29,13 +32,13 @@ export const GALLERY: GalleryItem[] = [
 <text data-for="nucleus" x="450" y="66" text-anchor="middle">Nucleus</text>
 <text data-for="centrioles" x="150" y="154" text-anchor="end">Centrioles</text>
 <text data-for="nucleolus" x="150" y="239" text-anchor="end">Nucleolus</text>
-<text data-for="smooth-er" x="150" y="298" text-anchor="end">Smooth endoplasmic<tspan x="150" dy="17">reticulum</tspan></text>
+<text data-for="smooth-er" x="150" y="298" text-anchor="end">Smooth endoplasmic <tspan x="150" dy="17">reticulum</tspan></text>
 <text data-for="ribosome" x="150" y="372" text-anchor="end">Ribosomes</text>
 <text data-for="mito-1" x="150" y="436" text-anchor="end">Mitochondrion</text>
 <text data-for="cytoplasm" x="150" y="528" text-anchor="end">Cytoplasm</text>
 <text data-for="membrane" x="735" y="124">Cell membrane</text>
 <text data-for="golgi" x="735" y="176">Golgi apparatus</text>
-<text data-for="rough-er" x="735" y="320">Rough endoplasmic<tspan x="735" dy="17">reticulum</tspan></text>
+<text data-for="rough-er" x="735" y="320">Rough endoplasmic <tspan x="735" dy="17">reticulum</tspan></text>
 <text data-for="mito-2" x="735" y="444">Mitochondrion</text>
 <text data-for="lysosome" x="735" y="510">Lysosome</text>
 </g>
@@ -138,26 +141,52 @@ export const GALLERY: GalleryItem[] = [
   {
     id: "heart",
     title: "Human heart",
-    note: "Chambers and vessels, colored by blood type",
-    code: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620">
-<text x="500" y="30" text-anchor="middle" font-family="sans-serif" font-size="24" font-weight="700" fill="#0F1B3D">Human heart</text>
-<path d="M 500 160 C 420 100 310 140 318 262 C 324 352 404 440 500 540 C 596 440 676 352 682 262 C 690 140 580 100 500 160 Z" fill="#FBD9D9" stroke="#0F1B3D" stroke-width="4"/>
-<path data-part="right-atrium" d="M 336 250 C 336 205 380 186 428 204 L 452 300 C 414 330 340 322 336 250 Z" fill="#9EB8F0" stroke="#0F1B3D" stroke-width="3"/>
-<path data-part="left-atrium" d="M 572 206 C 620 188 668 210 664 258 C 660 310 604 332 552 300 Z" fill="#F28B82" stroke="#0F1B3D" stroke-width="3"/>
-<path data-part="right-ventricle" d="M 348 336 C 400 352 452 336 468 344 L 480 476 C 436 466 366 410 348 336 Z" fill="#9EB8F0" stroke="#0F1B3D" stroke-width="3"/>
-<path data-part="left-ventricle" d="M 492 344 C 540 334 628 342 668 336 C 664 404 596 480 500 528 C 494 460 492 400 492 344 Z" fill="#F28B82" stroke="#0F1B3D" stroke-width="3"/>
-<path data-part="aorta" d="M 530 200 C 530 112 640 104 648 176 L 648 214" fill="none" stroke="#E5484D" stroke-width="34"/>
-<path data-part="pulmonary-artery" d="M 470 204 C 452 130 408 118 384 156" fill="none" stroke="#5B8DEF" stroke-width="28"/>
-<path data-part="vena-cava" d="M 372 196 L 372 96" fill="none" stroke="#5B8DEF" stroke-width="26"/>
-<g id="dg-labels" font-family="sans-serif" font-size="16" fill="#0F1B3D">
-<text data-for="vena-cava" x="300" y="100" text-anchor="end">Superior vena cava</text>
-<text data-for="pulmonary-artery" x="300" y="150" text-anchor="end">Pulmonary artery</text>
-<text data-for="right-atrium" x="300" y="260" text-anchor="end">Right atrium</text>
-<text data-for="right-ventricle" x="300" y="400" text-anchor="end">Right ventricle</text>
-<text data-for="aorta" x="720" y="130">Aorta</text>
-<text data-for="left-atrium" x="720" y="260">Left atrium</text>
-<text data-for="left-ventricle" x="720" y="420">Left ventricle</text>
+    note: "Detailed cutaway with chambers, valves and vessels",
+    code: heartIllustration,
+  },
+  {
+    id: "simple-circuit",
+    title: "Simple electric circuit",
+    note: "Move the battery, wire and resistor",
+    code: `<svg data-source="openstax-circuit" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540">
+<text x="400" y="45" text-anchor="middle" font-family="sans-serif" font-size="25" font-weight="bold" fill="#172340">Simple electric circuit</text>
+<g data-part="wire"><path d="M 240 260 V 185 H 560 V 400 H 240 V 320" fill="none" stroke="#32455e" stroke-width="9"/></g>
+<g data-part="battery"><rect x="212" y="258" width="56" height="64" fill="#edf1f5"/><path d="M 205 276 H 275 M 220 302 H 260" stroke="#172340" stroke-width="6"/><text x="205" y="267" font-family="sans-serif" font-size="16" fill="#172340">+</text></g>
+<g data-part="resistor"><rect x="345" y="165" width="110" height="40" rx="4" fill="#f3c769" stroke="#172340" stroke-width="3"/><path d="M 375 165 V 205 M 405 165 V 205 M 435 165 V 205" stroke="#9b6125" stroke-width="5"/></g>
+<g id="dg-labels" font-family="sans-serif" font-size="17" fill="#172340"><text data-for="battery" x="160" y="300" text-anchor="end">Battery</text><text data-for="resistor" x="400" y="110" text-anchor="middle">Resistor</text><text data-for="wire" x="650" y="360">Wire</text></g>
+<text x="400" y="500" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#172340">Original schematic · science reference: OpenStax College Physics 2e, 20.2</text></svg>`,
+  },
+  {
+    id: "earth-layers",
+    title: "Layers of Earth",
+    note: "Move the crust, mantle and core",
+    code: `<svg data-source="nasa-earth" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540">
+<text x="400" y="42" text-anchor="middle" font-family="sans-serif" font-size="25" font-weight="bold" fill="#172340">Layers of Earth</text>
+<text x="400" y="70" text-anchor="middle" font-family="sans-serif" font-size="15" fill="#172340">Schematic · layer thicknesses not to scale</text>
+<path data-part="crust" d="${ringPath(400,270,175,175,160,160)}" fill-rule="evenodd" fill="#77a786" stroke="#172340" stroke-width="2"/>
+<path data-part="mantle" d="${ringPath(400,270,160,160,100,100)}" fill-rule="evenodd" fill="#e7a45c" stroke="#172340" stroke-width="2"/>
+<path data-part="outer-core" d="${ringPath(400,270,100,100,48,48)}" fill-rule="evenodd" fill="#dc7051" stroke="#172340" stroke-width="2"/>
+<circle data-part="inner-core" cx="400" cy="270" r="48" fill="#f2cc70" stroke="#172340" stroke-width="2"/>
+<g id="dg-labels" font-family="sans-serif" font-size="17" fill="#172340"><text data-for="crust" x="145" y="155">Crust</text><text data-for="mantle" x="115" y="290">Mantle</text><text data-for="outer-core" x="615" y="210">Outer core</text><text data-for="inner-core" x="615" y="320">Inner core</text></g>
+<text x="400" y="510" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#172340">Original schematic · science reference: NASA Earth Facts</text></svg>`,
+  },
+  {
+    id: "water",
+    title: "Water molecule",
+    note: "PubChem molecular structure with movable atoms",
+    code: `<svg data-source="pubchem-water" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540">
+<text x="400" y="52" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="bold" fill="#172340">Water molecule (H₂O)</text>
+<text x="400" y="82" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#172340">Schematic based on PubChem CID 962 · not to scale</text>
+<g id="dg-labels" font-family="sans-serif" font-size="17" fill="#172340">
+<path d="M 400 240 L 270 340 M 400 240 L 530 340" stroke="#697a92" stroke-width="16" stroke-linecap="round"/>
+<text data-for="oxygen" x="400" y="135" text-anchor="middle">Oxygen atom</text>
+<text data-for="hydrogen-1" x="155" y="410" text-anchor="middle">Hydrogen atom</text>
+<text data-for="hydrogen-2" x="645" y="410" text-anchor="middle">Hydrogen atom</text>
 </g>
+<g data-part="oxygen"><circle cx="400" cy="240" r="68" fill="#e77770" stroke="#172340" stroke-width="3"/><text x="400" y="250" text-anchor="middle" font-family="sans-serif" font-size="30" font-weight="bold" fill="#172340">O</text></g>
+<g data-part="hydrogen-1"><circle cx="270" cy="340" r="40" fill="#e6eff9" stroke="#172340" stroke-width="3"/><text x="270" y="350" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="bold" fill="#172340">H</text></g>
+<g data-part="hydrogen-2"><circle cx="530" cy="340" r="40" fill="#e6eff9" stroke="#172340" stroke-width="3"/><text x="530" y="350" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="bold" fill="#172340">H</text></g>
+<text x="400" y="500" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#172340">Structure source: PubChem CID 962 · pubchem.ncbi.nlm.nih.gov/compound/962</text>
 </svg>`,
   },
   {

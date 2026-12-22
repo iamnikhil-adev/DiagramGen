@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node --test lib/csv.test.ts",
+    "test": "node --test lib/csv.test.ts lib/science.test.ts lib/science-geometry.test.ts lib/learning.test.ts lib/curated.test.ts lib/request-security.test.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start"
@@ -12,6 +12,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@neon/auth": "^0.9.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "dompurify": "^3.5.0",
@@ -28,6 +29,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"

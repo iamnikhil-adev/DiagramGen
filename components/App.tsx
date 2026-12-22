@@ -1,12 +1,18 @@
 "use client";
 
+import { isHeartReferenceRequest } from "@/lib/curated";
+
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { motion } from "motion/react";
 import Lenis from "lenis";
 import { Moon, PenLine, Sun, TriangleAlert, Upload } from "lucide-react";
 import Loader from "./Loader";
+import AccountNav from "./AccountNav";
+import { INTRO_DONE, INTRO_SETTLED } from "./Splash";
 import DiagramView from "./DiagramView";
+import ScienceExplorer from "./ScienceExplorer";
 import { DiagramTypes, Footer, Gallery, HowItWorks } from "./Sections";
 import { GALLERY } from "@/lib/gallery";
 import { profileFile, schemaText, type Table } from "@/lib/csv";
@@ -28,15 +34,16 @@ type Result = { code: string; svg: string; demo: boolean; repairs: number; secon
 
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-function Words({ text, delay = 0, reduced }: { text: string; delay?: number; reduced: boolean }) {
+function Words({ text, delay = 0, reduced, hold }: { text: string; delay?: number; reduced: boolean; hold: boolean }) {
   return (
     <span className="block">
       {text.split(" ").map((w, i) => (
         <span key={i} className="mr-[0.22em] inline-block overflow-hidden pb-[0.14em] align-bottom">
           <motion.span
             className="inline-block"
-            initial={reduced ? false : { y: "110%" }}
-            animate={{ y: 0 }}
+            // the whole transform, not `y`: the browser then runs it off the main thread, so starting the 3D hero can't stall it
+            initial={reduced ? false : { transform: "translateY(110%)" }}
+            animate={{ transform: hold ? "translateY(110%)" : "translateY(0%)" }}
             transition={{ duration: 0.8, delay: delay + i * 0.08, ease: [0.2, 0.8, 0.2, 1] }}
           >
             {w}
@@ -63,9 +70,30 @@ export default function App() {
   const pointer = useRef({ x: 0, y: 0 });
   const last = useRef<{ prompt: string; schema?: string; tables: Table[] } | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const activeRequest = useRef<AbortController | null>(null);
   const reqId = useRef(0); // each request gets a number; an answer that is no longer the latest is dropped
   const heroRef = useRef<HTMLElement>(null);
   const [heroOn, setHeroOn] = useState(true);
+  // While the first-load intro plays over the page, hold the headline back so it animates in as the intro lifts.
+  // Reading <html> here is safe for hydration: it only changes the animation target, not the server markup.
+  const [introOn, setIntroOn] = useState(() => typeof document !== "undefined" && document.documentElement.classList.contains("intro"));
+
+  useEffect(() => {
+    if (!introOn) return;
+    const done = () => setIntroOn(false);
+    addEventListener(INTRO_DONE, done);
+    return () => removeEventListener(INTRO_DONE, done);
+  }, [introOn]);
+
+  // The 3D hero is by far the heaviest thing to start, and starting it freezes other animation for a moment. So it
+  // starts under the intro once the logo is drawn, ready for when the sheet lifts. Without an intro it starts at once.
+  const [sceneOn, setSceneOn] = useState(false);
+  useEffect(() => {
+    if (!document.documentElement.classList.contains("intro")) return setSceneOn(true);
+    const start = () => setSceneOn(true);
+    addEventListener(INTRO_SETTLED, start);
+    return () => removeEventListener(INTRO_SETTLED, start);
+  }, []);
 
   useEffect(() => {
     const rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -78,7 +106,7 @@ export default function App() {
     addEventListener("pointermove", move);
     addEventListener("scroll", onScroll, { passive: true });
     if (rm) return () => { removeEventListener("pointermove", move); removeEventListener("scroll", onScroll); };
-    const lenis = new Lenis({ lerp: 0.1 });
+    const lenis = new Lenis({ lerp: 0.1, anchors: true }); // anchors: menu links glide to their section
     let id = requestAnimationFrame(function raf(t) { lenis.raf(t); id = requestAnimationFrame(raf); });
     return () => {
       cancelAnimationFrame(id);
@@ -98,6 +126,9 @@ export default function App() {
 
   const run = useCallback(async (p: string, schema?: string, t: Table[] = []) => {
     last.current = { prompt: p, schema, tables: t };
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
     const id = ++reqId.current;
     setTopology(hash(p) % 4);
     setStatus("thinking");
@@ -106,7 +137,7 @@ export default function App() {
     const t0 = Date.now();
     requestAnimationFrame(() => document.getElementById("output")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     try {
-      let { code, demo } = await requestDiagram({ prompt: p, schema });
+      let { code, demo } = await requestDiagram({ prompt: p, schema }, controller.signal);
       if (id !== reqId.current) return;
       let svg = "";
       let repairs = 0;
@@ -118,8 +149,9 @@ export default function App() {
           const issues = code.trimStart().startsWith("<svg") ? layoutProblems(svg) : [];
           if (!best || issues.length < best.n) best = { code, svg, n: issues.length };
           if (!issues.length || repairs >= 2) break;
-          throw new Error(`The drawing has layout problems: ${issues.join("; ")}. Redraw the whole SVG and fix every one: give each part its own clear space, enlarge small parts, keep labels from overlapping.`);
+          throw new Error(`The drawing has layout problems: ${issues.join("; ")}. Redraw the whole SVG and fix every one: enlarge small parts and prevent labels from overlapping while preserving scientifically necessary overlaps and connections.`);
         } catch (e) {
+          if (controller.signal.aborted) return;
           if (repairs >= 2) {
             if (best) break; // later attempts only broke things: keep the best drawing we had
             throw new Error("The diagram still had a syntax error after 2 automatic fixes. Try rewording your description.");
@@ -127,7 +159,7 @@ export default function App() {
           repairs++;
           setAttempt(repairs);
           setStatus("repairing");
-          const fixed = await requestDiagram({ prompt: p, schema, previousCode: code, error: e instanceof Error ? e.message : String(e) });
+          const fixed = await requestDiagram({ prompt: p, schema, previousCode: code, error: e instanceof Error ? e.message : String(e) }, controller.signal);
           if (id !== reqId.current) return;
           code = fixed.code;
         }
@@ -154,6 +186,7 @@ export default function App() {
   }, []);
 
   const openGallery = async (id: string) => {
+    activeRequest.current?.abort();
     ++reqId.current; // drop any model answer still in flight
     const g = GALLERY.find((x) => x.id === id);
     if (!g) return;
@@ -178,8 +211,17 @@ export default function App() {
   };
 
   const submit = () => {
+    if (status === "thinking" || status === "repairing") return;
     const note = prompt.trim();
-    if (tab === "describe") { if (note) run(note); return; }
+    if (tab === "describe") {
+      // Exact topic searches open the sourced illustration; more specific prompts still use generation.
+      if (isHeartReferenceRequest(note)) void openGallery("heart");
+      else if (/^(?:a )?(?:water molecule|h2o)(?: diagram)?[.!?]?$/i.test(note)) void openGallery("water");
+      else if (/^(?:a )?(?:simple (?:electric )?circuit)(?: diagram)?[.!?]?$/i.test(note)) void openGallery("simple-circuit");
+      else if (/^(?:the )?(?:layers of (?:the )?earth|earth layers)(?: diagram)?[.!?]?$/i.test(note)) void openGallery("earth-layers");
+      else if (note) void run(note);
+      return;
+    }
     if (!tables.length) { setCsvErr("Choose at least one CSV file first."); return; }
     run(`Draw a data model for these tables.${note ? ` Note from the user: ${note}` : ""}`, schemaText(tables), tables);
   };
@@ -192,11 +234,24 @@ export default function App() {
     catch { setCsvErr("Couldn't read one of those files."); }
   };
 
-  const toggleDark = () => {
+  // Where the browser supports view transitions, the new theme spreads out in a circle from the button.
+  const toggleDark = (e: React.MouseEvent<HTMLButtonElement>) => {
     const next = !dark;
-    document.documentElement.classList.toggle("dark", next);
-    try { localStorage.setItem("dg-theme", next ? "dark" : "light"); } catch { /* private mode: the choice just won't persist */ }
-    setDark(next);
+    const root = document.documentElement;
+    const apply = () => {
+      root.classList.toggle("dark", next);
+      try { localStorage.setItem("dg-theme", next ? "dark" : "light"); } catch { /* private mode: the choice just won't persist */ }
+      setDark(next);
+    };
+    if (reduced || !document.startViewTransition) return apply();
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    root.style.setProperty("--reveal-x", `${x}px`);
+    root.style.setProperty("--reveal-y", `${y}px`);
+    root.style.setProperty("--reveal-r", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
+    root.classList.add("theme-switch");
+    document.startViewTransition(() => flushSync(apply)).finished.finally(() => root.classList.remove("theme-switch"));
   };
 
   const busy = status === "thinking" || status === "repairing";
@@ -206,7 +261,7 @@ export default function App() {
     <main>
       <section ref={heroRef} className="grid-paper relative min-h-[100svh] overflow-hidden">
         <div className="scene-in pointer-events-none absolute inset-y-0 right-[-14%] w-[80%] max-md:right-0 max-md:w-full max-md:opacity-35">
-          <Scene mode={sceneMode} topology={topology} scroll={scroll} pointer={pointer} reduced={reduced} dark={dark} active={heroOn} />
+          {sceneOn && <Scene mode={sceneMode} topology={topology} scroll={scroll} pointer={pointer} reduced={reduced} dark={dark} active={heroOn} />}
         </div>
 
         <header className="absolute inset-x-0 top-0 z-20 mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
@@ -220,8 +275,10 @@ export default function App() {
             DiagramGen
           </a>
           <nav className="flex items-center gap-6 text-sm font-medium">
+            <a href="#science" className="hover:text-blue">Explore science</a>
             <a href="#how" className="hover:text-blue max-sm:hidden">How it works</a>
             <a href="#types" className="hover:text-blue max-sm:hidden">Diagram types</a>
+            <AccountNav />
             <button
               onClick={toggleDark}
               aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
@@ -234,13 +291,12 @@ export default function App() {
 
         <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-center px-6 pb-16 pt-28">
           <h1 className="max-w-3xl font-display text-[clamp(3rem,8.5vw,7.5rem)] font-extrabold leading-[0.92] tracking-[-0.04em]">
-            <Words text="Describe it." reduced={reduced} />
-            <Words text="Get the diagram." delay={0.25} reduced={reduced} />
+            <Words text="Describe it." reduced={reduced} hold={introOn} />
+            <Words text="Get the diagram." delay={0.25} reduced={reduced} hold={introOn} />
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink/75">
             Plain English or CSV files in. A flowchart, a data model or a labeled drawing of a cell out, ready to edit and export.
           </p>
-
           <div className="hard mt-10 w-full max-w-2xl rounded-2xl border border-ink bg-paper/95 p-4 backdrop-blur-sm">
             <div role="tablist" className="mb-3 flex gap-1">
               {([["describe", "Describe"], ["csv", "From CSV"]] as const).map(([id, label]) => (
@@ -317,7 +373,7 @@ export default function App() {
         <section id="output" className="mx-auto max-w-6xl scroll-mt-6 px-6 py-20">
           <h2 className="mb-6 font-display text-4xl font-extrabold tracking-tight md:text-5xl">Your diagram</h2>
           <div className="hard overflow-hidden rounded-2xl border border-ink bg-paper">
-            {busy && <Loader key="loader" repairing={status === "repairing"} attempt={attempt} />}
+            {busy && <><Loader key="loader" repairing={status === "repairing"} attempt={attempt} /><div className="pb-5 text-center"><button className="rounded-lg border border-ink px-4 py-2 text-sm" onClick={() => { activeRequest.current?.abort(); ++reqId.current; setStatus(result ? "done" : "idle"); }}>Cancel generation</button></div></>}
             {status === "error" && (
               <div role="alert" className="flex min-h-[320px] flex-col items-center justify-center gap-4 px-6 py-12 text-center">
                 <TriangleAlert size={32} className="text-redline" aria-hidden />
@@ -345,6 +401,7 @@ export default function App() {
         </section>
       )}
 
+      <ScienceExplorer />
       <Gallery onOpen={openGallery} />
       <HowItWorks />
       <DiagramTypes onPick={pick} />
