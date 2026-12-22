@@ -13,6 +13,16 @@ Describe a flow, a data model or a drawing (like an animal cell) in plain Englis
 - **Showcase:** nine saved diagrams open instantly with no model call, so the site still looks good when a free quota runs out.
 - **Light and dark mode.**
 
+## Dashboard Preview
+
+<p align="center">
+  <img
+    src="docs/images/dashboard.png"
+    alt="DiagramGen dashboard"
+    width="100%"
+  />
+</p>
+
 ## Run it
 
 ```
