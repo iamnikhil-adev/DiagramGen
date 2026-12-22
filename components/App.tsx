@@ -4,6 +4,7 @@ import { isHeartReferenceRequest } from "@/lib/curated";
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { motion } from "motion/react";
 import Lenis from "lenis";
 import { Moon, PenLine, Sun, TriangleAlert, Upload } from "lucide-react";
@@ -222,11 +223,24 @@ export default function App() {
     catch { setCsvErr("Couldn't read one of those files."); }
   };
 
-  const toggleDark = () => {
+  // Where the browser supports view transitions, the new theme spreads out in a circle from the button.
+  const toggleDark = (e: React.MouseEvent<HTMLButtonElement>) => {
     const next = !dark;
-    document.documentElement.classList.toggle("dark", next);
-    try { localStorage.setItem("dg-theme", next ? "dark" : "light"); } catch { /* private mode: the choice just won't persist */ }
-    setDark(next);
+    const root = document.documentElement;
+    const apply = () => {
+      root.classList.toggle("dark", next);
+      try { localStorage.setItem("dg-theme", next ? "dark" : "light"); } catch { /* private mode: the choice just won't persist */ }
+      setDark(next);
+    };
+    if (reduced || !document.startViewTransition) return apply();
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    root.style.setProperty("--reveal-x", `${x}px`);
+    root.style.setProperty("--reveal-y", `${y}px`);
+    root.style.setProperty("--reveal-r", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
+    root.classList.add("theme-switch");
+    document.startViewTransition(() => flushSync(apply)).finished.finally(() => root.classList.remove("theme-switch"));
   };
 
   const busy = status === "thinking" || status === "repairing";
