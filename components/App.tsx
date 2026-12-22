@@ -84,6 +84,16 @@ export default function App() {
     return () => removeEventListener(INTRO_DONE, done);
   }, [introOn]);
 
+  // The 3D hero is by far the heaviest thing to start, and starting it freezes other animation for a moment. So after
+  // the intro it also waits for the headline to finish rising. Without an intro it starts straight away.
+  const [sceneOn, setSceneOn] = useState(false);
+  const hadIntro = useRef(introOn);
+  useEffect(() => {
+    if (introOn) return;
+    const t = setTimeout(() => setSceneOn(true), hadIntro.current ? 1300 : 0);
+    return () => clearTimeout(t);
+  }, [introOn]);
+
   useEffect(() => {
     const rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     setReduced(rm);
@@ -95,7 +105,7 @@ export default function App() {
     addEventListener("pointermove", move);
     addEventListener("scroll", onScroll, { passive: true });
     if (rm) return () => { removeEventListener("pointermove", move); removeEventListener("scroll", onScroll); };
-    const lenis = new Lenis({ lerp: 0.1 });
+    const lenis = new Lenis({ lerp: 0.1, anchors: true }); // anchors: menu links glide to their section
     let id = requestAnimationFrame(function raf(t) { lenis.raf(t); id = requestAnimationFrame(raf); });
     return () => {
       cancelAnimationFrame(id);
@@ -250,7 +260,7 @@ export default function App() {
     <main>
       <section ref={heroRef} className="grid-paper relative min-h-[100svh] overflow-hidden">
         <div className="scene-in pointer-events-none absolute inset-y-0 right-[-14%] w-[80%] max-md:right-0 max-md:w-full max-md:opacity-35">
-          <Scene mode={sceneMode} topology={topology} scroll={scroll} pointer={pointer} reduced={reduced} dark={dark} active={heroOn} />
+          {sceneOn && <Scene mode={sceneMode} topology={topology} scroll={scroll} pointer={pointer} reduced={reduced} dark={dark} active={heroOn} />}
         </div>
 
         <header className="absolute inset-x-0 top-0 z-20 mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
