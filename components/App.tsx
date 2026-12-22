@@ -8,6 +8,7 @@ import { motion } from "motion/react";
 import Lenis from "lenis";
 import { Moon, PenLine, Sun, TriangleAlert, Upload } from "lucide-react";
 import Loader from "./Loader";
+import AccountNav from "./AccountNav";
 import { INTRO_DONE } from "./Splash";
 import DiagramView from "./DiagramView";
 import ScienceExplorer from "./ScienceExplorer";
@@ -252,6 +253,7 @@ export default function App() {
             <a href="#science" className="hover:text-blue">Explore science</a>
             <a href="#how" className="hover:text-blue max-sm:hidden">How it works</a>
             <a href="#types" className="hover:text-blue max-sm:hidden">Diagram types</a>
+            <AccountNav />
             <button
               onClick={toggleDark}
               aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
