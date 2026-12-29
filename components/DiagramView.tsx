@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Copy, Download, Image as ImageIcon, Minus, Plus, RotateCcw, Tag, Wrench } from "lucide-react";
 import type { Table } from "@/lib/csv";
@@ -16,13 +16,15 @@ type Props = {
   tables: Table[];
   repairs: number;
   demo: boolean;
-  seconds: number;
+  caption: string;
+  caution: boolean; // show the "check this" note for diagrams an AI model wrote
+  actions?: ReactNode;
   onRedraw: (code: string) => Promise<string | null>;
 };
 
 type Tab = "diagram" | "code" | "profile" | "heart3d" | "textbook";
 
-const btn =
+export const btn =
   "press hard-sm inline-flex items-center gap-2 rounded-lg border border-ink bg-paper px-3 py-2 text-sm font-medium hover:bg-wash";
 
 /** Drawings keep all labels in <g id="dg-labels"> so they can be switched off. */
@@ -32,7 +34,7 @@ function withoutLabels(svg: string) {
   return new XMLSerializer().serializeToString(doc.documentElement);
 }
 
-export default function DiagramView({ svg, code, tables, repairs, demo, seconds, onRedraw }: Props) {
+export default function DiagramView({ svg, code, tables, repairs, demo, caption, caution, actions, onRedraw }: Props) {
   const [labels, setLabels] = useState(true);
   const hasLabels = svg.includes('id="dg-labels"');
   const out = () => {
@@ -188,7 +190,7 @@ export default function DiagramView({ svg, code, tables, repairs, demo, seconds,
           ))}
         </div>
         <span className="text-sm text-pencil">
-          {seconds > 0 ? `Drawn in ${seconds}s` : "From the showcase"}
+          {caption}
           {repairs > 0 && (
             <span className="ml-2 inline-flex items-center gap-1 text-redline">
               <Wrench size={14} aria-hidden /> auto-fixed {repairs}x
@@ -204,9 +206,10 @@ export default function DiagramView({ svg, code, tables, repairs, demo, seconds,
         <button disabled={tab === "heart3d" || tab === "textbook"} title={tab === "heart3d" || tab === "textbook" ? "PNG export is available from the Diagram tab" : undefined} className={btn} onClick={() => downloadPng(out()).catch((e: Error) => flash(e.message))}>
           <ImageIcon size={15} aria-hidden /> PNG
         </button>
+        {actions}
       </div>
 
-      {!demo && seconds > 0 && <p className="border-b border-ink/15 bg-wash px-4 py-2 text-sm">AI-generated diagram: check labels and scientific details against a reliable source before studying or sharing.</p>}
+      {caution && <p className="border-b border-ink/15 bg-wash px-4 py-2 text-sm">AI-generated diagram: check labels and scientific details against a reliable source before studying or sharing.</p>}
       {demo && (
         <p className="border-b border-ink/15 bg-wash px-4 py-2 text-sm">
           Demo mode: no API key is set, so this diagram was built from your words without AI. Add a free GEMINI_API_KEY to use AI.
@@ -225,7 +228,8 @@ export default function DiagramView({ svg, code, tables, repairs, demo, seconds,
       <p aria-live="polite" className="h-0 overflow-visible px-4 text-sm font-medium text-blue">{note}</p>
 
       {tab === "diagram" && (
-        <div className="relative">
+        <div>
+          <div className="relative">
           <div
             ref={stage}
             // touch-pan-y: a finger swiping up or down still scrolls the page instead of getting trapped here
@@ -300,6 +304,7 @@ export default function DiagramView({ svg, code, tables, repairs, demo, seconds,
             <button aria-label="Reset view" className={btn} onClick={() => setView({ x: 0, y: 0, k: 1 })}><RotateCcw size={16} /></button>
           </div>
           <p className="pointer-events-none absolute bottom-3 left-4 text-xs text-pencil max-sm:hidden">Drag the background to pan. Ctrl + scroll to zoom.</p>
+          </div>
           {parts.length > 0 ? (
             <div className="border-t border-ink/15 p-4">
               <p className="text-sm text-pencil">Drag a part to separate it. Select a part and use the arrow buttons for precise movement.{moved && " Labels and connector lines are hidden while parts are moved because their original positions no longer apply."}</p>
@@ -323,7 +328,7 @@ export default function DiagramView({ svg, code, tables, repairs, demo, seconds,
               {heartPart && <p className="mt-3 text-sm" aria-live="polite"><strong>{heartPart}:</strong> {HEART_PARTS.find((part) => part.name === heartPart)?.description}</p>}
               <p className="mt-3 text-sm text-pencil">Descriptions checked against <a className="underline" href={HEART_SOURCE} target="_blank" rel="noreferrer">OpenStax heart anatomy</a>. The illustration has not been independently reviewed by an anatomy expert.</p>
             </div>
-          ) : <p className="border-t border-ink/15 px-4 py-3 text-sm text-pencil">This illustration does not have separately identified parts to move.</p>}
+          ) : code.trimStart().startsWith("<svg") && <p className="border-t border-ink/15 px-4 py-3 text-sm text-pencil">This illustration does not have separately identified parts to move.</p>}
         </div>
       )}
 

@@ -12,9 +12,12 @@ import Loader from "./Loader";
 import AccountNav from "./AccountNav";
 import { INTRO_DONE, INTRO_SETTLED } from "./Splash";
 import DiagramView from "./DiagramView";
+import ChangeBox from "./ChangeBox";
+import SaveActions, { RETURNING, type Saved } from "./SaveActions";
 import ScienceExplorer from "./ScienceExplorer";
 import { DiagramTypes, Footer, Gallery, HowItWorks } from "./Sections";
 import { GALLERY } from "@/lib/gallery";
+import { MAX_CODE } from "@/lib/generation";
 import { profileFile, schemaText, type Table } from "@/lib/csv";
 import { layoutProblems, renderDiagram, requestDiagram } from "@/lib/mermaid";
 import type { SceneMode } from "./Scene";
@@ -30,7 +33,24 @@ const EXAMPLES = [
 ];
 
 type Status = "idle" | "thinking" | "repairing" | "done" | "error";
-type Result = { code: string; svg: string; demo: boolean; repairs: number; seconds: number; tables: Table[] };
+type Result = {
+  code: string;
+  svg: string;
+  demo: boolean;
+  repairs: number;
+  seconds: number;
+  tables: Table[];
+  title: string;
+  prompt: string;
+  from: "model" | "showcase" | "saved";
+  saved?: Saved;
+};
+type Edit = { change: string; base: Result };
+
+const shorten = (s: string) => (s.length > 80 ? `${s.slice(0, 79).trimEnd()}…` : s);
+
+// The diagram on screen, kept for this tab, so a refresh or a trip to the sign-in page doesn't lose it.
+const KEPT = "dg-diagram";
 
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
@@ -63,6 +83,8 @@ export default function App() {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [undo, setUndo] = useState<Result | null>(null); // the diagram before the last change
+  const [changeError, setChangeError] = useState("");
   const [topology, setTopology] = useState(0);
   const [reduced, setReduced] = useState(false);
   const [dark, setDark] = useState(false);
@@ -124,8 +146,9 @@ export default function App() {
     return () => io.disconnect();
   }, []);
 
-  const run = useCallback(async (p: string, schema?: string, t: Table[] = []) => {
-    last.current = { prompt: p, schema, tables: t };
+  const run = useCallback(async (p: string, schema?: string, t: Table[] = [], edit?: Edit) => {
+    if (!edit) last.current = { prompt: p, schema, tables: t };
+    setChangeError("");
     activeRequest.current?.abort();
     const controller = new AbortController();
     activeRequest.current = controller;
@@ -137,7 +160,7 @@ export default function App() {
     const t0 = Date.now();
     requestAnimationFrame(() => document.getElementById("output")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     try {
-      let { code, demo } = await requestDiagram({ prompt: p, schema }, controller.signal);
+      let { code, demo } = await requestDiagram({ prompt: p, schema, change: edit?.change, previousCode: edit?.base.code }, controller.signal);
       if (id !== reqId.current) return;
       let svg = "";
       let repairs = 0;
@@ -159,19 +182,25 @@ export default function App() {
           repairs++;
           setAttempt(repairs);
           setStatus("repairing");
-          const fixed = await requestDiagram({ prompt: p, schema, previousCode: code, error: e instanceof Error ? e.message : String(e) }, controller.signal);
+          const fixed = await requestDiagram({ prompt: p, schema, change: edit?.change, previousCode: code, error: e instanceof Error ? e.message : String(e) }, controller.signal);
           if (id !== reqId.current) return;
           code = fixed.code;
         }
       }
       if (best) ({ code, svg } = best);
       if (id !== reqId.current) return;
-      setResult({ code, svg, demo: !!demo, repairs, seconds: Math.round((Date.now() - t0) / 100) / 10, tables: t });
+      const drawn = { code, svg, repairs, seconds: Math.round((Date.now() - t0) / 100) / 10, from: "model" as const };
+      setResult(edit
+        ? { ...edit.base, ...drawn }
+        : { ...drawn, demo: !!demo, tables: t, prompt: p, title: shorten(t.length ? `Data model: ${t.map((x) => x.name).join(", ")}` : p) });
+      setUndo(edit?.base ?? null);
       setStatus("done");
     } catch (e) {
       if (id !== reqId.current) return;
+      const message = e instanceof Error ? e.message : "Something went wrong. Try again.";
+      if (edit) { setStatus("done"); setChangeError(message); return; } // a change that failed must not take the diagram away
       setStatus("error");
-      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      setError(message);
     }
   }, []);
 
@@ -185,6 +214,45 @@ export default function App() {
     }
   }, []);
 
+  // On load: open the saved diagram named in the address (from My diagrams), or bring back the one this tab was showing.
+  useEffect(() => {
+    const id = ++reqId.current;
+    const wanted = new URLSearchParams(location.search).get("open");
+    let returning = false;
+    (async () => {
+      let kept: Pick<Result, "code" | "title" | "prompt" | "from" | "demo" | "saved"> | null = null;
+      if (wanted) {
+        const res = await fetch(`/api/diagrams/${encodeURIComponent(wanted)}`);
+        const d = await res.json().catch(() => ({}));
+        history.replaceState(null, "", location.pathname);
+        if (!res.ok) throw new Error(d.error ?? "That diagram couldn’t be opened.");
+        kept = { code: d.code, title: d.title, prompt: d.prompt || d.title, from: "saved", demo: false, saved: { id: d.id, code: d.code, shareId: d.shareId } };
+      } else {
+        try {
+          kept = JSON.parse(sessionStorage.getItem(KEPT) ?? "null");
+          returning = sessionStorage.getItem(RETURNING) === "1";
+          sessionStorage.removeItem(RETURNING);
+        } catch { /* storage is off, so there is nothing to bring back */ }
+      }
+      if (!kept) return;
+      const svg = await renderDiagram(kept.code);
+      if (id !== reqId.current) return; // the visitor has already started something else
+      setResult({ ...kept, svg, repairs: 0, seconds: 0, tables: [] });
+      setStatus("done");
+      if (wanted || returning) requestAnimationFrame(() => document.getElementById("output")?.scrollIntoView({ block: "start" }));
+    })().catch((e) => {
+      if (!wanted || id !== reqId.current) return;
+      setStatus("error");
+      setError(e instanceof Error ? e.message : "That diagram couldn’t be opened.");
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!result) return;
+    const { code, title, prompt, from, demo, saved } = result;
+    try { sessionStorage.setItem(KEPT, JSON.stringify({ code, title, prompt, from, demo, saved })); } catch { /* storage is full or off */ }
+  }, [result]);
+
   const openGallery = async (id: string) => {
     activeRequest.current?.abort();
     ++reqId.current; // drop any model answer still in flight
@@ -193,7 +261,9 @@ export default function App() {
     try {
       const svg = await renderDiagram(g.code);
       setTopology(hash(g.id) % 4);
-      setResult({ code: g.code, svg, demo: false, repairs: 0, seconds: 0, tables: [] });
+      setResult({ code: g.code, svg, demo: false, repairs: 0, seconds: 0, tables: [], title: g.title, prompt: g.title, from: "showcase" });
+      setUndo(null);
+      setChangeError("");
       setStatus("done");
       requestAnimationFrame(() => document.getElementById("output")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch {
@@ -274,8 +344,8 @@ export default function App() {
             </svg>
             DiagramGen
           </a>
-          <nav className="flex items-center gap-6 text-sm font-medium">
-            <a href="#science" className="hover:text-blue">Explore science</a>
+          <nav className="group/nav flex items-center gap-6 whitespace-nowrap text-sm font-medium">
+            <a href="#science" className="hover:text-blue max-sm:group-has-data-account/nav:hidden">Explore science</a>
             <a href="#how" className="hover:text-blue max-sm:hidden">How it works</a>
             <a href="#types" className="hover:text-blue max-sm:hidden">Diagram types</a>
             <AccountNav />
@@ -379,10 +449,10 @@ export default function App() {
                 <TriangleAlert size={32} className="text-redline" aria-hidden />
                 <p className="max-w-md text-lg">{error}</p>
                 <button
-                  onClick={() => last.current && run(last.current.prompt, last.current.schema, last.current.tables)}
+                  onClick={() => last.current ? run(last.current.prompt, last.current.schema, last.current.tables) : setStatus("idle")}
                   className="press hard-sm rounded-xl border border-ink bg-ink px-5 py-2.5 font-semibold text-vellum hover:bg-blue"
                 >
-                  Try again
+                  {last.current ? "Try again" : "Close"}
                 </button>
               </div>
             )}
@@ -393,8 +463,25 @@ export default function App() {
                 tables={result.tables}
                 repairs={result.repairs}
                 demo={result.demo}
-                seconds={result.seconds}
+                caption={result.seconds > 0 ? `Drawn in ${result.seconds}s` : result.from === "showcase" ? "From the showcase" : result.saved ? "From your diagrams" : "Your last diagram"}
+                caution={!result.demo && result.from !== "showcase"}
                 onRedraw={redraw}
+                actions={
+                  <SaveActions
+                    title={result.title}
+                    prompt={result.prompt}
+                    code={result.code}
+                    saved={result.saved}
+                    onSaved={(saved) => setResult((r) => (r ? { ...r, saved } : r))}
+                  />
+                }
+              />
+            )}
+            {status === "done" && result && !result.demo && result.code.length <= MAX_CODE && (
+              <ChangeBox
+                error={changeError}
+                onChange={(change) => run(result.prompt, undefined, result.tables, { change, base: result })}
+                onUndo={undo ? () => { setResult({ ...undo, saved: result.saved }); setUndo(null); setChangeError(""); } : undefined}
               />
             )}
           </div>

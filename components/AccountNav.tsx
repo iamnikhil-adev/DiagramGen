@@ -8,9 +8,11 @@ export default function AccountNav() {
   if (isPending) return null;
   if (!data?.user) return <Link href="/login" className="hover:text-blue">Sign in</Link>;
   return (
-    <span className="flex items-center gap-3">
-      <span className="max-w-[10rem] truncate text-pencil max-sm:hidden">{data.user.name || data.user.email}</span>
-      <button onClick={() => authClient.signOut()} className="cursor-pointer hover:text-blue">Sign out</button>
+    <span data-account className="flex items-center gap-4">
+      <Link href="/diagrams" className="hover:text-blue">My diagrams</Link>
+      <span className="max-w-[10rem] truncate text-pencil max-md:hidden">{data.user.name || data.user.email}</span>
+      {/* phones have no room for it here; My diagrams has it too */}
+      <button onClick={() => authClient.signOut()} className="cursor-pointer hover:text-blue max-sm:hidden">Sign out</button>
     </span>
   );
 }

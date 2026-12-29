@@ -11,6 +11,8 @@ Describe a flow, a data model or a drawing (like an animal cell) in plain Englis
 - **Self-checking drawings:** after the model answers, the page measures the drawing. Parts on top of each other, parts too small to see, labels printed over each other or placed on the picture all trigger an automatic fix request (up to two). Cell, plant cell, heart, eye and body requests start from the closest hand-built reference drawing. Labels are placed by the page in tidy columns beside the drawing, so lines never cross, and parts get soft shadows for a finished look.
 - **CSV mode:** columns are profiled in your browser. Only column names and statistics are sent to the model.
 - **Showcase:** nine saved diagrams open instantly with no model call, so the site still looks good when a free quota runs out.
+- **Follow-up changes:** type "add a refund step" under a diagram and the model updates it. One click undoes the last change.
+- **Saved diagrams:** sign in to keep diagrams, rename them, and share any of them with a public link that you can turn off again.
 - **Light and dark mode.**
 
 ## Dashboard Preview
@@ -43,6 +45,14 @@ Optional: `GEMINI_MODEL` (a comma list, tried in order: default `gemini-flash-li
 
 Order of attempts: each Gemini model, then Groq. Each is tried once, so an overloaded model costs a second or two, not a wait. Groq's free tier allows only 8,000 tokens a minute, so it gets a shorter prompt and works as a last resort.
 
+### Accounts and saved diagrams
+
+Optional. Without these settings everything else still works.
+
+1. Create a [Neon](https://neon.com) project and turn on Neon Auth. Set `NEON_AUTH_BASE_URL` to its Auth URL and `NEON_AUTH_COOKIE_SECRET` to 32 or more random characters.
+2. Run `db/schema.sql` on the project's database and set `DATABASE_URL` to its pooled connection string. A role that can only read and write those two tables is enough.
+3. In Neon Auth, add the site's address to the trusted domains. Password reset links only work for trusted addresses.
+
 ## Test
 
 ```
@@ -57,7 +67,8 @@ Push to GitHub, import the repo in Vercel, add the same environment variables th
 
 ## Known limits
 
-- Rate limits are in memory, so they reset per server instance. Move them to a shared store if the site gets abused.
+- Usage limits are counted in the database (`DATABASE_URL`). Without one, or while it is unreachable, each server counts in its own memory.
+- An account can hold up to 200 diagrams. The detailed heart illustration can be saved, but it is too large for follow-up changes.
 - Free-tier models are sometimes overloaded or slow. Each model is tried once and the next one takes over, so a hard drawing can take 10 to 20 seconds with its automatic fixes.
 - Drawings are only as good as the model. Keep the showcase for the best work.
 
@@ -87,7 +98,10 @@ The heart showcase opens a WebP conversion of the “Internal Structures of the 
 
 ## Security and performance notes
 
-DiagramGen is intentionally public: accounts are optional (email and password, or Google, through Neon Auth at `/login`) and signing in does not restrict or unlock anything. Set `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` to turn accounts on, and add each deployed address to the trusted domains in Neon. Provider keys stay on the server. The generation API rejects cross-site browser requests and limits request bodies to 128 KiB. This does not authenticate direct API clients: configure access controls and a shared rate limiter at the hosting layer before exposing paid quotas. The current in-memory daily and IP limits are per instance, and forwarded IP headers are only trustworthy behind a correctly configured proxy. Origin checking requires the externally visible scheme and host to match the request URL passed to Next.js; verify reverse-proxy configuration.
+DiagramGen is intentionally public: accounts are optional (email and password, or Google, through Neon Auth at `/login`) and are only needed to save and share diagrams. Each saved diagram can be read and changed only by its owner, unless they turn on its share link. Provider keys stay on the server. The generation API rejects cross-site browser requests and limits request bodies to 128 KiB. This does not authenticate direct API clients: configure access controls at the hosting layer before exposing paid quotas. The daily and per-address limits are shared by all servers when a database is set up, addresses are stored only as keyed hashes, and forwarded IP headers are only trustworthy behind a correctly configured proxy. Origin checking requires the externally visible scheme and host to match the request URL passed to Next.js; verify reverse-proxy configuration.
 
 The heart textbook illustration is converted from a 777,730-byte JPEG to a 180,990-byte WebP at the same dimensions, a 76.7% reduction. Local production-server requests on the development machine were 19–35 ms for the original and 11–19 ms for WebP over three requests each; these small samples are not representative network benchmarks. Generation can be cancelled; cancellation is best effort and depends on the hosting platform propagating the client disconnect. No generation-speed improvement is claimed.
 
+## License
+
+[ISC](LICENSE), copyright Aryan Bundela and Nikhil Chandwani. The heart illustrations and the 3D heart model keep their own licenses, described above.
