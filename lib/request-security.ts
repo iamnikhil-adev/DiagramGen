@@ -1,4 +1,4 @@
-export const MAX_REQUEST_BYTES = 64 * 1024;
+export const MAX_REQUEST_BYTES = 128 * 1024;
 
 /** Browser cross-site requests cannot spend this server's provider quota. */
 export function isAllowedOrigin(headers: Headers, requestUrl: string): boolean {
