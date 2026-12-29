@@ -1,56 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
-import { ArrowLeft, Eye, EyeOff, Mail, User } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, Mail, User } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
+import { brand, Field, PasswordField } from "./fields";
 import styles from "./login.module.css";
 
 type Mode = "signin" | "register";
-
-// the app icon, drawn in the panel's own colours
-const brand = (
-  <span className={styles.brand}>
-    <svg width="24" height="24" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="M9 21 16 10 23 21" />
-      <rect x="5" y="18" width="8" height="8" rx="2" className={styles.node} />
-      <rect x="19" y="18" width="8" height="8" rx="2" className={styles.node} />
-      <rect x="12" y="5" width="8" height="8" rx="2" className={styles.root} />
-    </svg>
-    DiagramGen
-  </span>
-);
-
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; icon?: ReactNode };
-
-function Field({ label, icon, ...input }: FieldProps) {
-  const id = useId();
-  return (
-    <div className={styles.field}>
-      {/* the blank placeholder lets CSS tell an empty field from a filled one, so the label knows when to float */}
-      <input id={id} placeholder=" " required {...input} />
-      <label htmlFor={id}>{label}</label>
-      {icon && <span className={styles.icon}>{icon}</span>}
-    </div>
-  );
-}
-
-function PasswordField(props: Omit<FieldProps, "label" | "icon" | "type">) {
-  const [shown, setShown] = useState(false);
-  const Icon = shown ? EyeOff : Eye;
-  return (
-    <Field
-      {...props}
-      label="Password"
-      type={shown ? "text" : "password"}
-      icon={
-        <button type="button" aria-label="Show password" aria-pressed={shown} onClick={() => setShown(!shown)}>
-          <Icon size={17} aria-hidden="true" />
-        </button>
-      }
-    />
-  );
-}
 
 export default function AuthCard() {
   const [mode, setMode] = useState<Mode>("signin");
@@ -154,6 +111,7 @@ export default function AuthCard() {
           <form method="post" onSubmit={submit}>
             <Field label="Email" name="email" type="email" autoComplete="email" icon={<Mail size={17} aria-hidden="true" />} />
             <PasswordField name="password" autoComplete="current-password" />
+            <Link href="/reset-password" className={styles.forgot}>Forgot password?</Link>
             <button disabled={busy} className={`press hard-sm ${styles.submit}`}>Sign In</button>
             {googleButton}
             {signin && status}
