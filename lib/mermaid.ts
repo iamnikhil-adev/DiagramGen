@@ -371,6 +371,7 @@ export async function requestDiagram(body: {
   schema?: string;
   previousCode?: string;
   error?: string;
+  change?: string;
 }, signal?: AbortSignal): Promise<{ code: string; demo?: boolean }> {
   const res = await fetch("/api/generate", {
     method: "POST",

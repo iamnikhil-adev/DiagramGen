@@ -1,15 +1,19 @@
 export const MAX_CODE = 40_000; // longer than any diagram the models can write in one reply
 const MAX_PROBLEM = 2000;
 
-type Input = { prompt: string; schema?: string; previousCode?: string; problem?: string };
+type Input = { prompt: string; schema?: string; previousCode?: string; problem?: string; change?: string };
 
 /**
  * The message sent to the model. Text that is too long is shortened or explained, never silently left out: a fix request
  * without its problem would make the model start over blind.
  */
-export function userMessage({ prompt, schema, previousCode, problem }: Input): string {
+export function userMessage({ prompt, schema, previousCode, problem, change }: Input): string {
   let text = `Diagram request:\n${prompt}`;
   if (schema) text += `\n\nDataset tables (column names and statistics only):\n${schema}`;
+  if (change && !problem) {
+    return `${text}\n\nThe diagram already exists. Its current code:\n${previousCode}\nChange the user wants:\n${change}\nMake only this change and keep everything else as it is: the same form, names, wording, colors and positions, unless the change needs them to move. Return the complete updated code only.`;
+  }
+  if (change) text += `\nChange the user asked for, which the diagram must include:\n${change}`;
   if (!problem) return text;
 
   const what = problem.slice(0, MAX_PROBLEM);

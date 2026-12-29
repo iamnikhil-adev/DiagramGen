@@ -1,30 +1,11 @@
 import { NextResponse } from "next/server";
 import { MINI, pickExample, system } from "@/lib/prompt";
-import { userMessage } from "@/lib/generation";
+import { MAX_CODE, userMessage } from "@/lib/generation";
+import { overAddressLimit, overDailyCap } from "@/lib/usage";
 import { isAllowedOrigin, readLimitedJson } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 export const maxDuration = 60; // three providers at 15 seconds each must fit; Vercel Hobby allows up to 300
-
-// shortcut: in-memory limits reset per serverless instance; move to Upstash/Vercel KV if abused
-const hits = new Map<string, number[]>();
-function limited(ip: string) {
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < 600_000);
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 5000) hits.delete(hits.keys().next().value!); // drop the oldest, so a flood of fake IPs cannot reset everyone's count
-  return recent.length > 10;
-}
-
-// site-wide guard so one busy day cannot burn the whole free quota
-let day = "";
-let used = 0;
-function overDailyCap() {
-  const d = new Date().toISOString().slice(0, 10);
-  if (d !== day) { day = d; used = 0; }
-  return ++used > Number(process.env.DAILY_LIMIT ?? 400);
-}
 
 class HttpError extends Error {
   constructor(public status: number) { super(`HTTP ${status}`); }
@@ -129,7 +110,7 @@ function demoDiagram(prompt: string) {
 export async function POST(req: Request) {
   if (!isAllowedOrigin(req.headers, req.url)) return NextResponse.json({ error: "Cross-site requests are not allowed." }, { status: 403 });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  if (limited(ip)) {
+  if (await overAddressLimit(ip)) {
     return NextResponse.json({ error: "Too many requests. Wait a few minutes, or open a diagram from the showcase." }, { status: 429 });
   }
 
@@ -141,17 +122,26 @@ export async function POST(req: Request) {
   const prompt = str(body?.prompt, 1500);
   if (!prompt) return NextResponse.json({ error: "Describe the diagram in 1 to 1500 characters." }, { status: 400 });
   const schema = str(body?.schema, 6000);
+  const previousCode = text(body?.previousCode);
+  const problem = text(body?.error);
+  const change = str(body?.change, 500);
+  if (body?.change !== undefined && !change) return NextResponse.json({ error: "Describe the change in 1 to 500 characters." }, { status: 400 });
+  if (change && !problem && (!previousCode || previousCode.length > MAX_CODE)) {
+    return NextResponse.json({ error: "This diagram is too large to change this way. Edit its source code instead." }, { status: 400 });
+  }
+
   const list = providers(req.signal);
+  if (!list.length && change) return NextResponse.json({ error: "Changes need an AI key on this server. Edit the source code instead." }, { status: 503 });
   if (!list.length) return NextResponse.json({ code: demoDiagram(prompt), demo: true });
 
-  if (overDailyCap()) {
+  if (await overDailyCap()) {
     return NextResponse.json({ error: "Today's free quota is used up. Open a diagram from the showcase, or try again tomorrow." }, { status: 429 });
   }
 
-  const user = userMessage({ prompt, schema, previousCode: text(body?.previousCode), problem: text(body?.error) });
+  const user = userMessage({ prompt, schema, previousCode, problem, change });
 
   try {
-    return NextResponse.json({ code: await complete(list, user, pickExample(prompt), req.signal) });
+    return NextResponse.json({ code: await complete(list, user, change ? MINI : pickExample(prompt), req.signal) });
   } catch {
     return NextResponse.json({ error: "Every model provider is busy right now. Try again in a minute, or open a diagram from the showcase." }, { status: 502 });
   }
