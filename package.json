@@ -1,15 +1,26 @@
 {
   "name": "diagramgen",
   "version": "1.0.0",
-  "description": "",
+  "description": "AI-assisted diagramming workspace that turns natural-language prompts and CSV schemas into editable Mermaid diagrams and SVG illustrations.",
   "scripts": {
     "test": "node --test lib/csv.test.ts lib/science.test.ts lib/science-geometry.test.ts lib/learning.test.ts lib/curated.test.ts lib/request-security.test.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "ai",
+    "diagram-generator",
+    "mermaid",
+    "svg",
+    "csv",
+    "nextjs",
+    "react",
+    "typescript",
+    "data-visualization",
+    "flowchart"
+  ],
+  "author": "Aryan Bundela and Nikhil Chandwani",
   "license": "ISC",
   "dependencies": {
     "@neon/auth": "^0.9.0",
@@ -33,5 +44,13 @@
     "@types/three": "^0.187.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
-  }
+  },
+  "contributors": [
+    {
+      "name": "Aryan Bundela"
+    },
+    {
+      "name": "Nikhil Chandwani"
+    }
+  ]
 }
